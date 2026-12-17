@@ -9,6 +9,19 @@ function get() {
   return transporter;
 }
 async function sendMail({ to, subject, html }) {
+  // Option 1: Brevo over HTTPS (works on Render free)
+  if (process.env.BREVO_API_KEY) {
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: { 'api-key': process.env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ sender: { name: process.env.BREVO_SENDER_NAME || 'PrintHub', email: process.env.BREVO_SENDER_EMAIL }, to: [{ email: to }], subject, htmlContent: html }),
+      });
+      if (!r.ok) console.error('Brevo email failed:', r.status, await r.text());
+    } catch (e) { console.error('Brevo email failed:', e.message); }
+    return;
+  }
+  // Option 2: SMTP, or print to the console when nothing is set
   const t = get();
   if (!t) { console.log(`\n[email:console] To: ${to}\nSubject: ${subject}\n${html.replace(/<[^>]+>/g, ' ')}\n`); return; }
   try { await t.sendMail({ from: process.env.MAIL_FROM, to, subject, html }); }
